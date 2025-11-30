@@ -4,12 +4,29 @@ const { generateWebsite, editWebsite } = require('../services/geminiService');
 const auth = require('../middleware/auth');
 
 const router = express.Router();
-const FRONTEND_BASE_URL =
-  process.env.FRONTEND_APP_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.FRONTEND_URL ||
-  process.env.NEXT_PUBLIC_FRONTEND_URL ||
-  'http://localhost:3000';
+
+// Function to get frontend URL dynamically from request or env
+function getFrontendUrl(req) {
+  // Try to get from request headers (Origin or Referer)
+  const origin = req.headers.origin || req.headers.referer;
+  if (origin) {
+    try {
+      const url = new URL(origin);
+      return `${url.protocol}//${url.host}`;
+    } catch (e) {
+      // Invalid URL, continue to fallbacks
+    }
+  }
+
+  // Fallback to environment variables
+  return (
+    process.env.FRONTEND_APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.FRONTEND_URL ||
+    process.env.NEXT_PUBLIC_FRONTEND_URL ||
+    'http://localhost:3000'
+  );
+}
 
 function randomSlug(prefix = '') {
   const base = prefix
@@ -182,10 +199,13 @@ router.post('/:id/publish', auth, async (req, res) => {
     project.lastPublishedAt = new Date();
     await project.save();
 
+    const frontendUrl = getFrontendUrl(req);
+    const shareUrl = `${frontendUrl.replace(/\/$/, '')}/p/${project.publishedSlug}`;
+
     res.json({
       published: true,
       slug: project.publishedSlug,
-      shareUrl: `${FRONTEND_BASE_URL.replace(/\/$/, '')}/p/${project.publishedSlug}`,
+      shareUrl,
     });
   } catch (error) {
     console.error('Publish error:', error);

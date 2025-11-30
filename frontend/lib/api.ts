@@ -16,12 +16,16 @@ const api = axios.create({
   },
 });
 
-// Add token to requests
+// Add token and frontend URL to requests
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    // Ensure Origin header is set (browser does this automatically, but explicit is better)
+    if (!config.headers.Origin && window.location.origin) {
+      config.headers.Origin = window.location.origin;
     }
   }
   return config;
